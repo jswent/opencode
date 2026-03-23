@@ -399,6 +399,8 @@ export const { use: useTheme, provider: ThemeProvider } = createSimpleContext({
     }
     renderer.on(CliRenderEvents.THEME_MODE, handle)
 
+    const [transparent] = kv.signal("transparent_background", false)
+
     const refresh = () => {
       renderer.clearPaletteCache()
       init()
@@ -411,16 +413,26 @@ export const { use: useTheme, provider: ThemeProvider } = createSimpleContext({
     })
 
     const values = createMemo(() => {
+      let resolved: Theme | undefined
       const active = store.themes[store.active]
-      if (active) return resolveTheme(active, store.mode)
-
-      const saved = kv.get("theme")
-      if (typeof saved === "string") {
-        const theme = store.themes[saved]
-        if (theme) return resolveTheme(theme, store.mode)
+      if (active) resolved = resolveTheme(active, store.mode)
+      else {
+        const saved = kv.get("theme")
+        if (typeof saved === "string") {
+          const theme = store.themes[saved]
+          if (theme) resolved = resolveTheme(theme, store.mode)
+        }
       }
-
-      return resolveTheme(store.themes.opencode, store.mode)
+      resolved ??= resolveTheme(store.themes.opencode, store.mode)
+      if (!transparent()) return resolved
+      const clear = RGBA.fromInts(0, 0, 0, 0)
+      return {
+        ...resolved,
+        background: clear,
+        backgroundPanel: clear,
+        backgroundElement: clear,
+        backgroundMenu: clear,
+      }
     })
 
     createEffect(() => {

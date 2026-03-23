@@ -347,6 +347,7 @@ function App(props: { onSnapshot?: () => Promise<string[]> }) {
     renderer.clearSelection()
   }
   const [terminalTitleEnabled, setTerminalTitleEnabled] = createSignal(kv.get("terminal_title_enabled", true))
+  const [transparent, setTransparent] = kv.signal("transparent_background", false)
 
   // Update terminal window title based on current route and session
   createEffect(() => {
@@ -676,6 +677,15 @@ function App(props: { onSnapshot?: () => Promise<string[]> }) {
       category: "System",
     },
     {
+      title: transparent() ? "Disable transparent background" : "Enable transparent background",
+      value: "tui.transparent.toggle",
+      category: "System",
+      onSelect: (dialog) => {
+        setTransparent((value) => !value)
+        dialog.clear()
+      },
+    },
+    {
       title: "Help",
       value: "help.show",
       slash: {
@@ -891,7 +901,7 @@ function App(props: { onSnapshot?: () => Promise<string[]> }) {
     <box
       width={dimensions().width}
       height={dimensions().height}
-      backgroundColor={theme.background}
+      backgroundColor={theme.background.a === 0 ? undefined : theme.background}
       onMouseDown={(evt) => {
         if (!Flag.OPENCODE_EXPERIMENTAL_DISABLE_COPY_ON_SELECT) return
         if (evt.button !== MouseButton.RIGHT) return
