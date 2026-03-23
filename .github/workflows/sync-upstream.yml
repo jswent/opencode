@@ -1,0 +1,49 @@
+name: Sync upstream
+
+on:
+  schedule:
+    - cron: "0 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: dev
+          fetch-depth: 0
+
+      - name: Add upstream remote
+        run: git remote add upstream https://github.com/anomalyco/opencode.git
+
+      - name: Fetch upstream
+        run: git fetch upstream dev
+
+      - name: Check for new commits
+        id: check
+        run: |
+          BEHIND=$(git rev-list --count dev..upstream/dev)
+          echo "behind=$BEHIND" >> "$GITHUB_OUTPUT"
+
+      - name: Create sync branch and open PR
+        if: steps.check.outputs.behind != '0'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          BRANCH="sync-upstream/$(date +%Y-%m-%d-%H%M)"
+          git checkout -b "$BRANCH" upstream/dev
+          git push origin "$BRANCH"
+
+          EXISTING=$(gh pr list --head "$BRANCH" --base dev --json number --jq '.[0].number')
+          if [ -z "$EXISTING" ]; then
+            gh pr create \
+              --title "chore: sync upstream" \
+              --body "Automated sync of \`anomalyco/opencode:dev\` into \`dev\`." \
+              --base dev \
+              --head "$BRANCH"
+          fi
